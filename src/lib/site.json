@@ -1,0 +1,10 @@
+{
+  "description": "Shop South African groceries, electronics, clothing, and more for delivery across Zimbabwe, with convenient ordering, transparent costs, and order tracking.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
