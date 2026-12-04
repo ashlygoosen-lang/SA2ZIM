@@ -164,6 +164,7 @@ export interface Config {
     tags: Tag;
     categories: Category;
     products: Product;
+    reviews: Review;
     addresses: Address;
     baskets: Basket;
     orders: Order;
@@ -193,6 +194,7 @@ export interface Config {
     tags: TagsSelect<false> | TagsSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     products: ProductsSelect<false> | ProductsSelect<true>;
+    reviews: ReviewsSelect<false> | ReviewsSelect<true>;
     addresses: AddressesSelect<false> | AddressesSelect<true>;
     baskets: BasketsSelect<false> | BasketsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
@@ -348,6 +350,7 @@ export interface User {
   accountType?: ('customer' | 'wholesale' | 'driver') | null;
   status?: ('pending-verification' | 'active' | 'suspended') | null;
   loyaltyPoints?: number | null;
+  wishlist?: (number | Product)[] | null;
   twoFactorEnabled?: boolean | null;
   createdBy?:
     | ({
@@ -401,6 +404,107 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "products".
+ */
+export interface Product {
+  id: number;
+  name: string;
+  slug: string;
+  sku: string;
+  barcode?: string | null;
+  brand?: string | null;
+  category: number | Category;
+  description: string;
+  images?: (number | Media)[] | null;
+  /**
+   * Internal South African cost in ZAR.
+   */
+  purchasePrice?: number | null;
+  sellingPrice: number;
+  compareAtPrice?: number | null;
+  discountPercent?: number | null;
+  weightKg?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  availableQuantity?: number | null;
+  reservedQuantity?: number | null;
+  stockStatus: 'available' | 'low-stock' | 'out-of-stock' | 'supplier-purchase' | 'discontinued';
+  fulfilmentModel: 'held-stock' | 'supplier-purchase';
+  taxClassification?: ('standard' | 'zero-rated' | 'exempt') | null;
+  /**
+   * Products are never assumed importable without review.
+   */
+  importEligibility?: ('eligible' | 'restricted' | 'prohibited' | 'requires-review') | null;
+  importNotes?: string | null;
+  popularity?: number | null;
+  ratingAverage?: number | null;
+  ratingCount?: number | null;
+  /**
+   * Optional search-result title.
+   */
+  seoTitle?: string | null;
+  /**
+   * Optional search-result description.
+   */
+  seoDescription?: string | null;
+  featured?: boolean | null;
+  active?: boolean | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories".
+ */
+export interface Category {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string | null;
+  image?: (number | null) | Media;
+  active?: boolean | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -518,74 +622,18 @@ export interface Tag {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "categories".
+ * via the `definition` "reviews".
  */
-export interface Category {
+export interface Review {
   id: number;
-  name: string;
-  slug: string;
-  description?: string | null;
-  image?: (number | null) | Media;
-  active?: boolean | null;
-  createdBy?:
-    | ({
-        relationTo: 'admins';
-        value: number | Admin;
-      } | null)
-    | ({
-        relationTo: 'users';
-        value: number | User;
-      } | null);
-  updatedBy?:
-    | ({
-        relationTo: 'admins';
-        value: number | Admin;
-      } | null)
-    | ({
-        relationTo: 'users';
-        value: number | User;
-      } | null);
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "products".
- */
-export interface Product {
-  id: number;
-  name: string;
-  slug: string;
-  sku: string;
-  barcode?: string | null;
-  brand?: string | null;
-  category: number | Category;
-  description: string;
-  images?: (number | Media)[] | null;
-  /**
-   * Internal South African cost in ZAR.
-   */
-  purchasePrice?: number | null;
-  sellingPrice: number;
-  compareAtPrice?: number | null;
-  discountPercent?: number | null;
-  weightKg?: number | null;
-  lengthCm?: number | null;
-  widthCm?: number | null;
-  heightCm?: number | null;
-  availableQuantity?: number | null;
-  reservedQuantity?: number | null;
-  stockStatus: 'available' | 'low-stock' | 'out-of-stock' | 'supplier-purchase' | 'discontinued';
-  fulfilmentModel: 'held-stock' | 'supplier-purchase';
-  taxClassification?: ('standard' | 'zero-rated' | 'exempt') | null;
-  /**
-   * Products are never assumed importable without review.
-   */
-  importEligibility?: ('eligible' | 'restricted' | 'prohibited' | 'requires-review') | null;
-  importNotes?: string | null;
-  popularity?: number | null;
-  featured?: boolean | null;
-  active?: boolean | null;
+  product: number | Product;
+  customer: number | User;
+  authorName: string;
+  rating: number;
+  title: string;
+  body: string;
+  verifiedPurchase?: boolean | null;
+  status?: ('pending' | 'approved' | 'rejected') | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -788,7 +836,15 @@ export interface Payment {
   transactionId: string;
   order: number | Order;
   provider:
-    'payfast' | 'peach-payments' | 'paygate' | 'ecocash' | 'onemoney' | 'innbucks' | 'bank-transfer' | 'unconfigured';
+    | 'paystack'
+    | 'payfast'
+    | 'peach-payments'
+    | 'paygate'
+    | 'ecocash'
+    | 'onemoney'
+    | 'innbucks'
+    | 'bank-transfer'
+    | 'unconfigured';
   currency: 'ZAR' | 'USD' | 'ZWG';
   amount: number;
   status:
@@ -1297,6 +1353,10 @@ export interface PayloadLockedDocument {
         value: number | Product;
       } | null)
     | ({
+        relationTo: 'reviews';
+        value: number | Review;
+      } | null)
+    | ({
         relationTo: 'addresses';
         value: number | Address;
       } | null)
@@ -1478,6 +1538,7 @@ export interface UsersSelect<T extends boolean = true> {
   accountType?: T;
   status?: T;
   loyaltyPoints?: T;
+  wishlist?: T;
   twoFactorEnabled?: T;
   createdBy?: T;
   updatedBy?: T;
@@ -1615,8 +1676,30 @@ export interface ProductsSelect<T extends boolean = true> {
   importEligibility?: T;
   importNotes?: T;
   popularity?: T;
+  ratingAverage?: T;
+  ratingCount?: T;
+  seoTitle?: T;
+  seoDescription?: T;
   featured?: T;
   active?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews_select".
+ */
+export interface ReviewsSelect<T extends boolean = true> {
+  product?: T;
+  customer?: T;
+  authorName?: T;
+  rating?: T;
+  title?: T;
+  body?: T;
+  verifiedPurchase?: T;
+  status?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2034,6 +2117,7 @@ export interface CollectionQueryWidget {
       | 'tags'
       | 'categories'
       | 'products'
+      | 'reviews'
       | 'addresses'
       | 'baskets'
       | 'orders'
@@ -2078,6 +2162,7 @@ export interface ActivityWidget {
           | 'tags'
           | 'categories'
           | 'products'
+          | 'reviews'
           | 'addresses'
           | 'baskets'
           | 'orders'

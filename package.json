@@ -13,7 +13,8 @@
     "payload": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload",
     "migrate": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload migrate",
     "migrate:create": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload migrate:create",
-    "start:prod": "pnpm migrate && pnpm start"
+    "start:prod": "pnpm migrate && pnpm seed && pnpm start",
+    "seed": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload run src/seed.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "4.0.0-beta.11",

@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createOrderRequest } from "@/app/(frontend)/checkout/actions";
 import { trackOrder, type TrackingResult } from "@/app/(frontend)/track/actions";
+import { toggleWishlist } from "@/app/(frontend)/shop-actions";
 
 type IconName =
   | "arrow"
@@ -52,6 +53,9 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
 export type StoreCategory = { id: string; name: string; image: string };
 export type StoreProduct = {
   id: string;
+  slug: string;
+  rating?: number;
+  ratingCount?: number;
   name: string;
   category: string;
   price: number;
@@ -74,9 +78,15 @@ function Logo() {
 export default function Storefront({
   initialProducts,
   initialCategories,
+  initialView = "home",
+  initialWishlist = [],
+  customer,
 }: {
   initialProducts: StoreProduct[];
   initialCategories: StoreCategory[];
+  initialView?: "home" | "shop" | "track" | "wholesale";
+  initialWishlist?: string[] | null;
+  customer?: { fullName: string; email: string; phone: string } | null;
 }) {
   const products = initialProducts;
   const categories = initialCategories;
@@ -85,14 +95,38 @@ export default function Storefront({
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
-  const [view, setView] = useState<"home" | "shop" | "track" | "checkout" | "confirmed" | "wholesale">("home");
+  const [view, setView] = useState<"home" | "shop" | "track" | "checkout" | "confirmed" | "wholesale">(initialView);
   const [tracking, setTracking] = useState(false);
-  const [liked, setLiked] = useState<string[]>([]);
+  const [likedIds, setLikedIds] = useState<string[]>(initialWishlist ?? []);
+  const liked = likedIds;
+  const setLiked = (updater: string[] | ((prev: string[]) => string[])) => {
+    const next = typeof updater === "function" ? updater(likedIds) : updater;
+    const changed = [...next.filter((id) => !likedIds.includes(id)), ...likedIds.filter((id) => !next.includes(id))];
+    if (initialWishlist === null || !customer) { window.location.href = "/account/login"; return; }
+    setLikedIds(next);
+    changed.forEach((id) => { void toggleWishlist(id); });
+  };
   const [toast, setToast] = useState("");
   const [basketPulse, setBasketPulse] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState("");
+  const [paymentNote, setPaymentNote] = useState("");
+  const cartLoaded = useRef(false);
+
+  // Keep the basket across pages and visits (shared with the product pages).
+  useEffect(() => {
+    const load = () => { try { setCart(JSON.parse(localStorage.getItem("sa2zim-cart") || "{}")); } catch { /* ignore */ } };
+    load();
+    cartLoaded.current = true;
+    if (new URLSearchParams(window.location.search).get("cart")) setCartOpen(true);
+    window.addEventListener("sa2zim-cart-updated", load);
+    return () => window.removeEventListener("sa2zim-cart-updated", load);
+  }, []);
+  useEffect(() => {
+    if (!cartLoaded.current) return;
+    try { localStorage.setItem("sa2zim-cart", JSON.stringify(cart)); } catch { /* ignore */ }
+  }, [cart]);
 
   useEffect(() => {
     const header = document.querySelector("header");
@@ -335,8 +369,8 @@ export default function Storefront({
     {view === "shop" && <ShopView products={products} filtered={filtered} search={search} setSearch={setSearch} category={category} setCategory={setCategory} add={add} liked={liked} setLiked={setLiked} />}
     {view === "track" && <TrackingView tracking={tracking} setTracking={setTracking} />}
     {view === "wholesale" && <WholesaleView />}
-    {view === "checkout" && <CheckoutView subtotal={subtotal} products={products} cart={cart} onBack={() => setCartOpen(true)} onConfirm={(orderNumber) => { setConfirmedOrder(orderNumber); setCart({}); navigate("confirmed"); }} />}
-    {view === "confirmed" && <ConfirmationView orderNumber={confirmedOrder} onTrack={() => navigate("track")} onHome={() => navigate("home")} />}
+    {view === "checkout" && <CheckoutView subtotal={subtotal} products={products} cart={cart} customer={customer} onBack={() => setCartOpen(true)} onConfirm={(orderNumber, note) => { setConfirmedOrder(orderNumber); setPaymentNote(note || ""); setCart({}); navigate("confirmed"); }} />}
+    {view === "confirmed" && <ConfirmationView note={paymentNote} orderNumber={confirmedOrder} onTrack={() => navigate("track")} onHome={() => navigate("home")} />}
 
     <footer>
       <div className="footer-top"><div><Logo /><p>Your South African shopping experience, delivered to your doorstep in Zimbabwe.</p><button className="whatsapp"><Icon name="phone" /> Chat with us on WhatsApp</button></div>
@@ -388,8 +422,8 @@ function ProductCard({ product: p, onAdd, liked, onLike }: { product: StoreProdu
     }, 280);
   };
   return <article className="product-card" data-product-id={p.id}>
-    <div className="product-image"><Image src={p.image} alt={p.name} fill sizes="(max-width: 720px) 50vw, 25vw" />{p.tag && <span>{p.tag}</span>}<button className={liked ? "liked" : ""} onClick={onLike}><Icon name="heart" size={19} /></button></div>
-    <div className="product-info"><small>{p.category}</small><h3>{p.name}</h3><span className={`stock ${p.available ? "" : "review"}`}><i /> {p.availabilityLabel}</span><div className="product-buy"><p><strong>R {p.price.toFixed(2)}</strong>{p.old && <del>R {p.old}</del>}</p><button className={addState} disabled={!p.available || addState !== "idle"} onClick={handleAdd} aria-label={p.available ? `Add ${p.name} to basket` : `${p.name} requires eligibility review`}>{addState === "loading" ? <i className="button-spinner" /> : addState === "added" ? <Icon name="check" /> : <Icon name="plus" />}</button></div></div>
+    <div className="product-image"><a href={`/product/${p.slug}`} aria-label={`View ${p.name}`}><Image src={p.image} alt={p.name} fill sizes="(max-width: 720px) 50vw, 25vw" /></a>{p.tag && <span>{p.tag}</span>}<button className={liked ? "liked" : ""} onClick={onLike}><Icon name="heart" size={19} /></button></div>
+    <div className="product-info"><small>{p.category}</small><h3><a href={`/product/${p.slug}`}>{p.name}</a></h3>{!!p.ratingCount && <small className="rating-line">★ {p.rating?.toFixed(1)} ({p.ratingCount})</small>}<span className={`stock ${p.available ? "" : "review"}`}><i /> {p.availabilityLabel}</span><div className="product-buy"><p><strong>R {p.price.toFixed(2)}</strong>{p.old && <del>R {p.old}</del>}</p><button className={addState} disabled={!p.available || addState !== "idle"} onClick={handleAdd} aria-label={p.available ? `Add ${p.name} to basket` : `${p.name} requires eligibility review`}>{addState === "loading" ? <i className="button-spinner" /> : addState === "added" ? <Icon name="check" /> : <Icon name="plus" />}</button></div></div>
   </article>;
 }
 
@@ -445,14 +479,14 @@ function WholesaleView() {
   </main>;
 }
 
-function CheckoutView({ subtotal, products, cart, onBack, onConfirm }: { subtotal: number; products: StoreProduct[]; cart: Cart; onBack: () => void; onConfirm: (orderNumber: string) => void }) {
+function CheckoutView({ subtotal, products, cart, customer, onBack, onConfirm }: { subtotal: number; products: StoreProduct[]; cart: Cart; customer?: { fullName: string; email: string; phone: string } | null; onBack: () => void; onConfirm: (orderNumber: string, note?: string) => void }) {
   const service = subtotal * .08;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  return <main className="page checkout-page page-enter"><div className="checkout-title"><span className="eyebrow">SECURE CHECKOUT</span><h1>Where should we deliver?</h1><p>All costs are recalculated securely before your order is created.</p><div className="checkout-progress"><i className="active" /><i /><i /><span>Details</span><span>Delivery</span><span>Payment</span></div></div><form onSubmit={async (e) => { e.preventDefault(); setSubmitting(true); setError(""); const result = await createOrderRequest(new FormData(e.currentTarget), products.filter((p) => cart[p.id]).map((p) => ({ productId: p.id, quantity: cart[p.id] }))); setSubmitting(false); if (result.success) onConfirm(result.orderNumber); else setError(result.error); }} className="checkout-grid"><div className="checkout-form"><section><span>1</span><h2>Your details</h2><div className="form-grid"><label>Full name<input name="fullName" required placeholder="e.g. Tendai Moyo" /></label><label>Phone / WhatsApp<input name="phone" required placeholder="+263 7..." /></label><label className="wide">Email address<input name="email" required type="email" placeholder="you@example.com" /></label></div></section><section><span>2</span><h2>Delivery information</h2><div className="form-grid"><label>Province<select name="province" required><option>Harare</option><option>Bulawayo</option><option>Midlands</option><option>Manicaland</option></select></label><label>City or town<select name="city" required><option>Harare</option><option>Bulawayo</option><option>Gweru</option><option>Mutare</option><option>Masvingo</option><option>Kwekwe</option><option>Chitungwiza</option></select></label><label className="wide">Residential address<input name="address" required placeholder="Street, suburb and nearby landmark" /></label><label className="wide">Delivery method<select name="deliveryMethod" required><option value="home-delivery">Home delivery</option><option value="collection-point">Collection point</option></select></label></div></section><section><span>3</span><h2>Payment status</h2><div className="payment-unavailable"><Icon name="shield" /><span><strong>Payment gateway configuration required</strong><small>You can create an order request, but it will remain “Awaiting payment.” SA2ZIM will never mark it paid until a configured provider verifies the transaction.</small></span></div></section>{error && <p className="checkout-error" role="alert">{error}</p>}</div>
-    <aside className="checkout-summary"><h3>Order estimate</h3><p><span>Products subtotal</span><strong>R {subtotal.toFixed(2)}</strong></p><p><span>Service fee (8%)</span><strong>R {service.toFixed(2)}</strong></p><p><span>Delivery</span><strong>Calculated from configured location</strong></p><div><span>Current estimate</span><strong>R {(subtotal + service).toFixed(2)}+</strong></div><small>The server validates current product prices, stock and configured delivery fees before creating your order.</small><button className={`btn btn-green ${submitting ? "is-loading" : ""}`} disabled={submitting} type="submit">{submitting ? <><i className="button-spinner" /> Validating order...</> : <>Create order request <Icon name="arrow" /></>}</button><button type="button" className="back-button" onClick={onBack}>Back to basket</button></aside></form></main>;
+  return <main className="page checkout-page page-enter"><div className="checkout-title"><span className="eyebrow">SECURE CHECKOUT</span><h1>Where should we deliver?</h1><p>All costs are recalculated securely before your order is created.</p><div className="checkout-progress"><i className="active" /><i /><i /><span>Details</span><span>Delivery</span><span>Payment</span></div></div><form onSubmit={async (e) => { e.preventDefault(); setSubmitting(true); setError(""); const result = await createOrderRequest(new FormData(e.currentTarget), products.filter((p) => cart[p.id]).map((p) => ({ productId: p.id, quantity: cart[p.id] }))); setSubmitting(false); if (result.success) { if (result.redirectURL) { window.location.href = result.redirectURL; return; } onConfirm(result.orderNumber, result.paymentNote); } else setError(result.error); }} className="checkout-grid"><div className="checkout-form"><section><span>1</span><h2>Your details</h2><div className="form-grid"><label>Full name<input name="fullName" required defaultValue={customer?.fullName} placeholder="e.g. Tendai Moyo" /></label><label>Phone / WhatsApp<input name="phone" required defaultValue={customer?.phone} placeholder="+263 7..." /></label><label className="wide">Email address<input name="email" required type="email" defaultValue={customer?.email} placeholder="you@example.com" /></label></div></section><section><span>2</span><h2>Delivery information</h2><div className="form-grid"><label>Province<select name="province" required><option>Harare</option><option>Bulawayo</option><option>Midlands</option><option>Manicaland</option></select></label><label>City or town<select name="city" required><option>Harare</option><option>Bulawayo</option><option>Gweru</option><option>Mutare</option><option>Masvingo</option><option>Kwekwe</option><option>Chitungwiza</option></select></label><label className="wide">Residential address<input name="address" required placeholder="Street, suburb and nearby landmark" /></label><label className="wide">Discount code (optional)<input name="discountCode" placeholder="e.g. WELCOME10" autoCapitalize="characters" /></label><label className="wide">Delivery method<select name="deliveryMethod" required><option value="home-delivery">Home delivery</option><option value="collection-point">Collection point</option></select></label></div></section><section><span>3</span><h2>Payment</h2><div className="payment-unavailable"><Icon name="shield" /><span><strong>Secure payment with Paystack</strong><small>After you place the order you’ll be taken to Paystack to pay by card or mobile money. We only mark an order paid once Paystack confirms it.</small></span></div></section>{error && <p className="checkout-error" role="alert">{error}</p>}</div>
+    <aside className="checkout-summary"><h3>Order estimate</h3><p><span>Products subtotal</span><strong>R {subtotal.toFixed(2)}</strong></p><p><span>Service fee (8%)</span><strong>R {service.toFixed(2)}</strong></p><p><span>Delivery</span><strong>Calculated from configured location</strong></p><div><span>Current estimate</span><strong>R {(subtotal + service).toFixed(2)}+</strong></div><small>The server validates current product prices, stock and configured delivery fees before creating your order.</small><button className={`btn btn-green ${submitting ? "is-loading" : ""}`} disabled={submitting} type="submit">{submitting ? <><i className="button-spinner" /> Validating order...</> : <>Place order & pay <Icon name="arrow" /></>}</button><button type="button" className="back-button" onClick={onBack}>Back to basket</button></aside></form></main>;
 }
 
-function ConfirmationView({ orderNumber, onTrack, onHome }: { orderNumber: string; onTrack: () => void; onHome: () => void }) {
-  return <main className="page confirmation page-enter"><span><Icon name="check" size={42} /></span><small>ORDER REQUEST RECEIVED • AWAITING PAYMENT</small><h1>Thank you! Your SA2ZIM order has been received.</h1><p>Your order <strong>#{orderNumber}</strong> has been saved. It is not yet paid or confirmed. We’ll only update payment status after a configured provider verifies the transaction.</p><div><button className="btn btn-green" onClick={onTrack}>Track this order <Icon name="arrow" /></button><button className="btn btn-outline" onClick={onHome}>Back to home</button></div></main>;
+function ConfirmationView({ orderNumber, note, onTrack, onHome }: { orderNumber: string; note?: string; onTrack: () => void; onHome: () => void }) {
+  return <main className="page confirmation page-enter"><span><Icon name="check" size={42} /></span><small>ORDER REQUEST RECEIVED • AWAITING PAYMENT</small><h1>Thank you! Your SA2ZIM order has been received.</h1><p>Your order <strong>#{orderNumber}</strong> has been saved. It is not yet paid or confirmed. {note || "We’ll only update payment status after the payment provider verifies the transaction."}</p><div><button className="btn btn-green" onClick={onTrack}>Track this order <Icon name="arrow" /></button><button className="btn btn-outline" onClick={onHome}>Back to home</button></div></main>;
 }

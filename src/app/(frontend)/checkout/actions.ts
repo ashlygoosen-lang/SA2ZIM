@@ -4,11 +4,12 @@ import { randomUUID } from 'crypto'
 import config from '@payload-config'
 import { getPayload } from 'payload'
 import { appAuth } from '@/lib/app-auth'
+import { beginPayment, paymentsAvailable } from '@/lib/payments/service'
 
 type CheckoutLine = { productId: string; quantity: number }
 
 export type CheckoutResult =
-  | { success: true; orderNumber: string; total: number; paymentStatus: 'awaiting-payment' }
+  | { success: true; orderNumber: string; total: number; paymentStatus: 'awaiting-payment'; redirectURL?: string; paymentNote?: string }
   | { success: false; error: string }
 
 function field(formData: FormData, key: string, maxLength = 240) {
@@ -49,7 +50,7 @@ export async function createOrderRequest(formData: FormData, submittedLines: Che
 
   let subtotal = 0
   const items: Array<{
-    product: string
+    product: number
     productName: string
     sku: string
     unitPrice: number
@@ -94,11 +95,31 @@ export async function createOrderRequest(formData: FormData, submittedLines: Che
 
   const serviceFee = Math.round(subtotal * 0.08 * 100) / 100
   const deliveryFee = location.deliveryFeeZAR
-  const grandTotal = Math.round((subtotal + serviceFee + deliveryFee) * 100) / 100
+
+  let discount = 0
+  const code = field(formData, 'discountCode', 40).toUpperCase()
+  if (code) {
+    const now = new Date().toISOString()
+    const promos = await payload.find({
+      collection: 'promotions',
+      overrideAccess: true,
+      limit: 1,
+      where: { and: [{ code: { equals: code } }, { active: { equals: true } }, { startsAt: { less_than_equal: now } }, { endsAt: { greater_than_equal: now } }] },
+    })
+    const promo = promos.docs[0]
+    if (!promo || (promo.minimumOrderValue && subtotal < promo.minimumOrderValue)) {
+      return { success: false, error: promo ? `This code needs a minimum order of R ${promo.minimumOrderValue}.` : 'That discount code is not valid.' }
+    }
+    if (promo.type === 'percentage') discount = (subtotal * Math.min(promo.value ?? 0, 100)) / 100
+    else if (promo.type === 'fixed') discount = Math.min(promo.value ?? 0, subtotal)
+    else if (promo.type === 'free-delivery') discount = deliveryFee
+    discount = Math.round(discount * 100) / 100
+  }
+  const grandTotal = Math.max(0, Math.round((subtotal + serviceFee + deliveryFee - discount) * 100) / 100)
   const sequence = `${Date.now()}`.slice(-8)
   const orderNumber = `SA2ZIM-${new Date().getFullYear()}-${sequence}`
 
-  await payload.create({
+  const created = await payload.create({
     collection: 'orders',
     overrideAccess: false,
     user: user ?? undefined,
@@ -122,7 +143,7 @@ export async function createOrderRequest(formData: FormData, submittedLines: Che
         insurance: 0,
         taxes: 0,
         customsDuties: 0,
-        discount: 0,
+        discount,
         grandTotal,
       },
       grandTotal,
@@ -132,5 +153,11 @@ export async function createOrderRequest(formData: FormData, submittedLines: Che
     },
   })
 
+  void created
+  if (paymentsAvailable()) {
+    const payment = await beginPayment(orderNumber)
+    if (payment.ok) return { success: true, orderNumber, total: grandTotal, paymentStatus: 'awaiting-payment', redirectURL: payment.redirectURL }
+    return { success: true, orderNumber, total: grandTotal, paymentStatus: 'awaiting-payment', paymentNote: payment.reason }
+  }
   return { success: true, orderNumber, total: grandTotal, paymentStatus: 'awaiting-payment' }
 }

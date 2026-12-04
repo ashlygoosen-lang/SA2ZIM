@@ -8,6 +8,7 @@ export type PaymentRequest = {
   returnPath: string
   cancelPath: string
   idempotencyKey: string
+  customerEmail: string
 }
 
 export type PaymentInitiation =
@@ -18,7 +19,7 @@ export interface PaymentGateway {
   readonly id: string
   readonly supportedCurrencies: PaymentCurrency[]
   initiate(request: PaymentRequest): Promise<PaymentInitiation>
-  verify(reference: string): Promise<{ status: PaymentStatus; verified: boolean }>
+  verify(reference: string): Promise<{ status: PaymentStatus; verified: boolean; amount?: number; currency?: string }>
   verifyWebhook(body: string, headers: Headers): Promise<{ valid: boolean; eventId?: string; reference?: string }>
   refund(reference: string, amount: number): Promise<{ accepted: boolean; refundReference?: string }>
 }

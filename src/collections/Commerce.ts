@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { isAdmin, ownDocuments, publicRead, serverOwnedField } from '@/access/commerce'
+import { orderConfirmation, paymentReceipt, statusUpdate } from '@/lib/email/templates'
 
 const currencyOptions = ['ZAR', 'USD', 'ZWG']
 
@@ -69,6 +70,19 @@ export const Orders: CollectionConfig = {
     delete: isAdmin,
   },
   versions: { maxPerDoc: 50 },
+  hooks: {
+    afterChange: [({ doc, previousDoc, operation, req }) => {
+      const send = async () => {
+        let mail
+        if (operation === 'create') mail = orderConfirmation(doc)
+        else if (doc.paymentStatus === 'paid' && previousDoc?.paymentStatus !== 'paid') mail = paymentReceipt(doc)
+        else if (doc.status !== previousDoc?.status) mail = statusUpdate(doc)
+        if (mail) await req.payload.sendEmail({ to: doc.customerEmail, subject: mail.subject, html: mail.html })
+      }
+      send().catch((error) => req.payload.logger.error({ err: error, msg: 'Order email failed' }))
+      return doc
+    }],
+  },
   fields: [
     { name: 'orderNumber', type: 'text', required: true, unique: true, index: true, access: { create: serverOwnedField, update: serverOwnedField } },
     { name: 'customer', type: 'relationship', relationTo: 'users', index: true, access: { create: serverOwnedField, update: serverOwnedField } },
@@ -141,7 +155,7 @@ export const Payments: CollectionConfig = {
   fields: [
     { name: 'transactionId', type: 'text', required: true, unique: true, index: true },
     { name: 'order', type: 'relationship', relationTo: 'orders', required: true, index: true },
-    { name: 'provider', type: 'select', required: true, options: ['payfast', 'peach-payments', 'paygate', 'ecocash', 'onemoney', 'innbucks', 'bank-transfer', 'unconfigured'] },
+    { name: 'provider', type: 'select', required: true, options: ['paystack', 'payfast', 'peach-payments', 'paygate', 'ecocash', 'onemoney', 'innbucks', 'bank-transfer', 'unconfigured'] },
     { name: 'currency', type: 'select', required: true, options: currencyOptions },
     { name: 'amount', type: 'number', required: true, min: 0 },
     { name: 'status', type: 'select', required: true, defaultValue: 'pending', index: true, options: ['pending', 'awaiting-payment', 'processing', 'paid', 'failed', 'cancelled', 'partially-refunded', 'refunded', 'under-review'] },

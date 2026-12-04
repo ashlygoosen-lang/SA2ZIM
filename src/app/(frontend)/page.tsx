@@ -1,12 +1,17 @@
 import { connection } from 'next/server'
 import config from '@payload-config'
 import { getPayload } from 'payload'
+import { appAuth } from '@/lib/app-auth'
+import { siteURL } from '@/lib/site'
 import Storefront, { type StoreCategory, type StoreProduct } from '@/components/Storefront'
 
 type MediaDoc = { url?: string | null }
 type CategoryDoc = { id: string | number; name: string; image?: string | MediaDoc | null }
 type ProductDoc = {
   id: string | number
+  slug: string
+  ratingAverage?: number | null
+  ratingCount?: number | null
   name: string
   category?: string | CategoryDoc | null
   sellingPrice: number
@@ -20,10 +25,12 @@ type ProductDoc = {
 
 function mediaURL(value: string | MediaDoc | null | undefined) {
   if (typeof value === 'object' && value?.url) return value.url
-  return '/assets/sa2zim-hero.png'
+  return '/assets/placeholder.svg'
 }
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const { view } = await searchParams
+  const initialView = view === 'track' || view === 'shop' || view === 'wholesale' ? view : 'home'
   // Product pricing and availability are operational data and intentionally render
   // at request time so a later visitor sees the latest verified catalogue state.
   await connection()
@@ -55,6 +62,9 @@ export default async function HomePage() {
 
   const products: StoreProduct[] = (productDocs as unknown as ProductDoc[]).map((product) => ({
     id: String(product.id),
+    slug: product.slug,
+    rating: product.ratingAverage ?? undefined,
+    ratingCount: product.ratingCount ?? undefined,
     name: product.name,
     category: typeof product.category === 'object' && product.category ? product.category.name : 'Other',
     price: product.sellingPrice,
@@ -75,5 +85,18 @@ export default async function HomePage() {
     image: mediaURL(category.image),
   }))
 
-  return <Storefront initialProducts={products} initialCategories={categories} />
+  const user = await appAuth.currentUser().catch(() => null)
+  const jsonLd = { '@context': 'https://schema.org', '@type': 'Store', name: 'SA2ZIM', url: siteURL(), description: 'South African products delivered across Zimbabwe.', areaServed: 'ZW' }
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <Storefront
+        initialProducts={products}
+        initialCategories={categories}
+        initialView={initialView}
+        initialWishlist={user ? (user.wishlist ?? []).map((w) => String(typeof w === 'object' ? w.id : w)) : null}
+        customer={user ? { fullName: user.fullName, email: user.email, phone: user.phone } : null}
+      />
+    </>
+  )
 }

@@ -16,7 +16,29 @@ One Railway project, two services:
 | `NEXT_PUBLIC_SITE_URL` | public origin, e.g. `https://sa2zim.up.railway.app` (falls back to `RAILWAY_PUBLIC_DOMAIN`) |
 | `MEDIA_DIR` | `/data/media` — mount a Railway volume at `/data` |
 
-`pnpm start:prod` runs `payload migrate` (applies `src/migrations`) and then starts Next.js.
+Optional variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `PAYSTACK_SECRET_KEY` | Turns on online payment (cards + mobile money). Without it, orders stay *awaiting payment*. |
+| `PAYSTACK_CURRENCY` | Currency charged on Paystack (default `ZAR`; must be enabled on your Paystack account). |
+| `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME` | Turns on order emails, password reset and email verification. Without a key, emails print to the log and new accounts are auto-verified. |
+| `ALLOWED_ORIGINS` | Extra comma-separated origins (e.g. your custom domain) allowed to sign in. |
+
+`pnpm start:prod` runs `payload migrate` (applies `src/migrations`), then `pnpm seed`, then starts Next.js.
+`pnpm seed` only inserts sample categories, 24 products, delivery cities and the `WELCOME10` code when the catalogue is **empty**; it never touches an existing shop.
+
+## Paystack setup
+
+1. In the Paystack dashboard (Settings → API Keys & Webhooks) copy the **secret key** into `PAYSTACK_SECRET_KEY`.
+2. Set the **Webhook URL** to `https://<your-domain>/api/webhooks/paystack`.
+3. Place a test order with a test key before switching to live keys.
+
+Orders are only marked paid after the server verifies the transaction and amount with Paystack.
+
+## Staff dashboard
+
+`/staff` (sign in through `/admin/login` first) shows revenue, margin, orders by status, low stock, reviews to moderate and open tickets, with quick actions for order status, restocking and review approval.
 
 ## First run
 
@@ -29,7 +51,7 @@ Edit a collection, then `pnpm migrate:create <name>` and commit the generated fi
 
 ## Before commercial launch
 
-- Add an email provider (customer email verification and password reset currently log to the console).
-- Onboard payment providers (gateways report unavailable until configured; orders stay `awaiting-payment`).
+- Set `RESEND_API_KEY` (and verify your sending domain in Resend) and `PAYSTACK_SECRET_KEY` + webhook URL.
+- Replace the sample products with your real catalogue (and upload product photos — mount a volume for `MEDIA_DIR`).
 - Replace `public/assets/sa2zim-hero.png` (placeholder) with the real hero image.
 - Review staff roles, legal pages and product import eligibility.

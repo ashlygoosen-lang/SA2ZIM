@@ -47,3 +47,26 @@ export async function logoutAction() {
   await appAuth.logout()
   redirect('/')
 }
+
+export async function forgotPasswordAction(formData: FormData) {
+  const email = text(formData, 'email').toLowerCase()
+  if (email) {
+    const payload = await getPayload({ config })
+    // Always behave the same whether or not the account exists.
+    await payload.forgotPassword({ collection: 'users', data: { email } }).catch(() => undefined)
+  }
+  redirect('/account/forgot-password?sent=1')
+}
+
+export async function resetPasswordAction(formData: FormData) {
+  const token = text(formData, 'token')
+  const password = text(formData, 'password')
+  if (!token || password.length < 8) redirect(`/account/reset-password?token=${encodeURIComponent(token)}&error=short`)
+  const payload = await getPayload({ config })
+  try {
+    await payload.resetPassword({ collection: 'users', data: { token, password }, overrideAccess: true })
+  } catch {
+    redirect('/account/reset-password?error=invalid')
+  }
+  redirect('/account/login?reset=1')
+}

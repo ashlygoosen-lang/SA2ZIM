@@ -9,6 +9,8 @@ import { Media } from './collections/Media'
 import { Folders } from './collections/Folders'
 import { Tags } from './collections/Tags'
 import { Users } from './collections/Users'
+import { Reviews } from './collections/Reviews'
+import { emailEnabled, resendAdapter } from './lib/email/resend'
 import { Categories, Products } from './collections/Catalog'
 import { Addresses, Baskets, DeliveryLocations, Orders, Payments } from './collections/Commerce'
 import {
@@ -26,7 +28,19 @@ import {
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+// Origins allowed to use cookie auth (CSRF) and CORS: the public URL, Railway's domain,
+// and any extra comma-separated origins in ALLOWED_ORIGINS (e.g. a custom domain).
+const allowedOrigins = [
+  process.env.NEXT_PUBLIC_SITE_URL,
+  process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : undefined,
+  ...(process.env.ALLOWED_ORIGINS?.split(',') ?? []),
+]
+  .map((o) => o?.trim().replace(/\/$/, ''))
+  .filter((o): o is string => Boolean(o))
+
 export default buildConfig({
+  csrf: allowedOrigins,
+  cors: allowedOrigins,
   secret: process.env.PAYLOAD_SECRET || '',
   serverURL: process.env.NEXT_PUBLIC_SITE_URL || undefined,
   db: postgresAdapter({
@@ -36,6 +50,7 @@ export default buildConfig({
     migrationDir: path.resolve(dirname, 'migrations'),
   }),
   editor: lexicalEditor(),
+  email: emailEnabled() ? resendAdapter : undefined,
   admin: {
     user: Admins.slug,
     constrainWidth: true,
@@ -62,6 +77,7 @@ export default buildConfig({
     Tags,
     Categories,
     Products,
+    Reviews,
     Addresses,
     Baskets,
     Orders,

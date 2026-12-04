@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { PaystackGateway } from './paystack'
 import type { PaymentGateway, PaymentRequest } from './types'
 
 class UnconfiguredGateway implements PaymentGateway {
@@ -13,7 +14,7 @@ class UnconfiguredGateway implements PaymentGateway {
   }
 
   async verify(_reference: string) {
-    return { status: 'pending' as const, verified: false }
+    return { status: 'pending' as const, verified: false as boolean }
   }
 
   async verifyWebhook(_body: string, _headers: Headers) {
@@ -26,6 +27,7 @@ class UnconfiguredGateway implements PaymentGateway {
 }
 
 export const paymentGateways: Record<string, PaymentGateway> = {
+  paystack: new PaystackGateway(),
   payfast: new UnconfiguredGateway('PayFast', ['ZAR']),
   peach: new UnconfiguredGateway('Peach Payments', ['ZAR', 'USD']),
   paygate: new UnconfiguredGateway('PayGate', ['ZAR']),
