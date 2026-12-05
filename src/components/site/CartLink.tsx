@@ -14,7 +14,7 @@ export function CartLink() {
     return () => { window.removeEventListener('sa2zim-cart-updated', read); window.removeEventListener('storage', read) }
   }, [])
   return (
-    <a href="/?cart=1" className="relative rounded-lg border border-white/25 px-4 py-2 text-sm font-bold text-white">
+    <a href="/?cart=1" className="relative rounded-full bg-[#0a3f29] px-4 py-2 text-sm font-bold text-white">
       Basket
       <span className="ml-2 rounded-full bg-[#f2b705] px-2 py-0.5 text-xs font-extrabold text-[#0a3f29]">{count}</span>
     </a>

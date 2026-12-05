@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteURL()
-  const entries: MetadataRoute.Sitemap = [{ url: base, changeFrequency: 'daily', priority: 1 }, { url: `${base}/contact`, priority: 0.3 }]
+  const entries: MetadataRoute.Sitemap = [{ url: base, changeFrequency: 'daily', priority: 1 }, ...['contact', 'about', 'delivery', 'returns', 'faq', 'privacy', 'terms'].map((path) => ({ url: `${base}/${path}`, priority: 0.4 }))]
   try {
     const payload = await getPayload({ config })
     const [products, categories] = await Promise.all([

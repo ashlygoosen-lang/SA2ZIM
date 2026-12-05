@@ -165,6 +165,8 @@ export interface Config {
     categories: Category;
     products: Product;
     reviews: Review;
+    bundles: Bundle;
+    subscribers: Subscriber;
     addresses: Address;
     baskets: Basket;
     orders: Order;
@@ -195,6 +197,8 @@ export interface Config {
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     products: ProductsSelect<false> | ProductsSelect<true>;
     reviews: ReviewsSelect<false> | ReviewsSelect<true>;
+    bundles: BundlesSelect<false> | BundlesSelect<true>;
+    subscribers: SubscribersSelect<false> | SubscribersSelect<true>;
     addresses: AddressesSelect<false> | AddressesSelect<true>;
     baskets: BasketsSelect<false> | BasketsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
@@ -634,6 +638,80 @@ export interface Review {
   body: string;
   verifiedPurchase?: boolean | null;
   status?: ('pending' | 'approved' | 'rejected') | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "bundles".
+ */
+export interface Bundle {
+  id: number;
+  name: string;
+  slug: string;
+  /**
+   * e.g. “Essentials for 2–3 people”
+   */
+  tagline?: string | null;
+  items: {
+    product: number | Product;
+    quantity: number;
+    id?: string | null;
+  }[];
+  /**
+   * Package saving applied to the total of its items.
+   */
+  discountPercent?: number | null;
+  popular?: boolean | null;
+  sortOrder?: number | null;
+  active?: boolean | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscribers".
+ */
+export interface Subscriber {
+  id: number;
+  email: string;
+  source?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -1357,6 +1435,14 @@ export interface PayloadLockedDocument {
         value: number | Review;
       } | null)
     | ({
+        relationTo: 'bundles';
+        value: number | Bundle;
+      } | null)
+    | ({
+        relationTo: 'subscribers';
+        value: number | Subscriber;
+      } | null)
+    | ({
         relationTo: 'addresses';
         value: number | Address;
       } | null)
@@ -1700,6 +1786,42 @@ export interface ReviewsSelect<T extends boolean = true> {
   body?: T;
   verifiedPurchase?: T;
   status?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "bundles_select".
+ */
+export interface BundlesSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  tagline?: T;
+  items?:
+    | T
+    | {
+        product?: T;
+        quantity?: T;
+        id?: T;
+      };
+  discountPercent?: T;
+  popular?: T;
+  sortOrder?: T;
+  active?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscribers_select".
+ */
+export interface SubscribersSelect<T extends boolean = true> {
+  email?: T;
+  source?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2118,6 +2240,8 @@ export interface CollectionQueryWidget {
       | 'categories'
       | 'products'
       | 'reviews'
+      | 'bundles'
+      | 'subscribers'
       | 'addresses'
       | 'baskets'
       | 'orders'
@@ -2163,6 +2287,8 @@ export interface ActivityWidget {
           | 'categories'
           | 'products'
           | 'reviews'
+          | 'bundles'
+          | 'subscribers'
           | 'addresses'
           | 'baskets'
           | 'orders'

@@ -6,7 +6,7 @@ import { connection } from 'next/server'
 import config from '@payload-config'
 import { getPayload } from 'payload'
 import { appAuth } from '@/lib/app-auth'
-import { getProduct, listProducts, toCard, PLACEHOLDER } from '@/lib/catalog'
+import { getProduct, listProducts, toCard } from '@/lib/catalog'
 import { money, siteURL } from '@/lib/site'
 import { AddToBasket } from '@/components/site/AddToBasket'
 import { ProductGrid } from '@/components/site/ProductGrid'
@@ -44,7 +44,7 @@ export default async function ProductPage({ params }: Props) {
     category ? listProducts({ categoryId: category.id, excludeId: product.id, limit: 4, sort: 'popular' }) : Promise.resolve({ docs: [] }),
   ])
   const images = (product.images ?? []).map((m) => (typeof m === 'object' && m?.url ? m.url : null)).filter(Boolean) as string[]
-  if (!images.length) images.push(PLACEHOLDER)
+  if (!images.length) images.push(card.image)
   const saved = (user?.wishlist ?? []).some((w) => String(typeof w === 'object' ? w.id : w) === String(product.id))
   const jsonLd = {
     '@context': 'https://schema.org',

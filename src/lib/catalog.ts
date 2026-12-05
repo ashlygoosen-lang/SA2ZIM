@@ -21,7 +21,12 @@ export type Card = {
 }
 
 export const PLACEHOLDER = '/assets/placeholder.svg'
-const url = (m: unknown) => (typeof m === 'object' && m && 'url' in m && (m as { url?: string | null }).url ? ((m as { url: string }).url) : PLACEHOLDER)
+const artFor = (name?: string) => {
+  const map: Array<[RegExp, string]> = [[/groc|pantry|food/i, 'groceries'], [/bever|drink|juice|coffee|tea/i, 'beverages'], [/snack|sweet|chocolate|biltong/i, 'snacks'], [/health|beauty|care/i, 'health'], [/house|clean|home/i, 'household'], [/baby|kid|child/i, 'baby'], [/electr|phone|tech|power/i, 'electronics'], [/hardware|tool|build|paint/i, 'hardware']]
+  const hit = name ? map.find(([re]) => re.test(name)) : undefined
+  return hit ? `/assets/prod-${hit[1]}.svg` : PLACEHOLDER
+}
+const url = (m: unknown, fallback = PLACEHOLDER) => (typeof m === 'object' && m && 'url' in m && (m as { url?: string | null }).url ? ((m as { url: string }).url) : fallback)
 
 export function toCard(p: Product): Card {
   const cat = typeof p.category === 'object' ? (p.category as Category) : null
@@ -35,7 +40,7 @@ export function toCard(p: Product): Card {
     categorySlug: cat?.slug ?? undefined,
     price: p.sellingPrice,
     old: p.compareAtPrice ?? undefined,
-    image: url(p.images?.[0]),
+    image: url(p.images?.[0], artFor(cat?.name)),
     rating: p.ratingAverage ?? 0,
     ratingCount: p.ratingCount ?? 0,
     available,

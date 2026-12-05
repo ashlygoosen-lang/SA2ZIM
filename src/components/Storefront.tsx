@@ -51,6 +51,12 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
 }
 
 export type StoreCategory = { id: string; name: string; image: string };
+export type StorePackage = { id: string; name: string; tagline: string; price: number; original: number; popular: boolean; items: { productId: string; name: string; quantity: number }[] };
+export type StoreCity = { name: string; fee: number; days: number; doorstep: boolean };
+export type StoreReview = { id: string; rating: number; title: string; body: string; author: string; product: string; slug: string };
+const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const packageArt = ["/assets/package-small.svg", "/assets/package-medium.svg", "/assets/package-large.svg"];
+
 export type StoreProduct = {
   id: string;
   slug: string;
@@ -81,12 +87,20 @@ export default function Storefront({
   initialView = "home",
   initialWishlist = [],
   customer,
+  packages = [],
+  cities = [],
+  reviews = [],
+  whatsappHref,
 }: {
   initialProducts: StoreProduct[];
   initialCategories: StoreCategory[];
   initialView?: "home" | "shop" | "track" | "wholesale";
   initialWishlist?: string[] | null;
   customer?: { fullName: string; email: string; phone: string } | null;
+  packages?: StorePackage[];
+  cities?: StoreCity[];
+  reviews?: StoreReview[];
+  whatsappHref?: string;
 }) {
   const products = initialProducts;
   const categories = initialCategories;
@@ -161,6 +175,12 @@ export default function Storefront({
     p.name.toLowerCase().includes(search.toLowerCase())
   );
 
+  const addPackage = (pkg: StorePackage) => {
+    setCart((c) => { const next = { ...c }; pkg.items.forEach((i) => { next[i.productId] = Math.min(50, (next[i.productId] || 0) + i.quantity); }); return next; });
+    setToast(`${pkg.name} package added`);
+    setCartOpen(true);
+  };
+
   const add = (id: string) => {
     const source = document.querySelector(`[data-product-id="${id}"] img`);
     const target = document.querySelector(".cart-button");
@@ -233,7 +253,7 @@ export default function Storefront({
     {view === "home" && <>
       <main className="page-enter">
         <section className="hero">
-          <Image src="/assets/sa2zim-hero.png" alt="Family unpacking a SA2ZIM grocery delivery" fill priority unoptimized sizes="100vw" />
+          <Image src="/assets/hero.svg" alt="Family unpacking a SA2ZIM grocery delivery" fill priority unoptimized sizes="100vw" />
           <div className="hero-shade" />
           <div className="hero-orb orb-one" /><div className="hero-orb orb-two" />
           <div className="hero-route" aria-label="Illustrated delivery route from South Africa to Zimbabwe">
@@ -294,25 +314,23 @@ export default function Storefront({
           {!products.length && <div className="catalogue-empty"><Icon name="bag" size={30} /><strong>The live catalogue is being stocked</strong><span>No product is shown until its price, stock and import eligibility are verified in Payload.</span></div>}
         </section>
 
-        <section className="packages-section" id="packages">
+        {packages.length > 0 && <section className="packages-section" id="packages">
           <div className="package-copy">
             <span className="eyebrow light">MORE VALUE. LESS WORRY.</span>
             <h2>Family grocery<br />packages</h2>
-            <p>Thoughtfully selected everyday staples for every household size. One simple order, everything your family needs.</p>
-            <button className="btn btn-white" onClick={() => navigate("shop")}>Explore all packages <Icon name="arrow" /></button>
-            <small>Packages can be customised to suit your family.</small>
+            <p>Thoughtfully selected everyday staples for every household size. One tap adds everything to your basket — adjust quantities any time.</p>
+            <button className="btn btn-white" onClick={() => navigate("shop")}>Browse all products <Icon name="arrow" /></button>
+            <small>Package prices are the live total of the items inside, less the package saving.</small>
           </div>
           <div className="package-cards">
-            {[
-              { name: "Small Family", meta: "Essentials for 2–3 people", price: 849, image: "https://images.unsplash.com/photo-1601598851547-4302969d0614?auto=format&fit=crop&w=700&q=85" },
-              { name: "Medium Family", meta: "Our most popular package", price: 1499, image: "https://images.unsplash.com/photo-1584473457493-17c4c24290c8?auto=format&fit=crop&w=700&q=85", popular: true },
-              { name: "Large Family", meta: "Maximum value for 6+", price: 2399, image: "https://images.unsplash.com/photo-1608686207856-001b95cf60ca?auto=format&fit=crop&w=700&q=85" },
-            ].map((p) => <article className="package-card" key={p.name}>
-              <div className="package-image"><Image src={p.image} alt={`${p.name} package`} fill unoptimized sizes="245px" />{p.popular && <span>Most popular</span>}</div>
-              <div className="package-info"><h3>{p.name}</h3><p>{p.meta}</p><ul><li>Pantry staples</li><li>Cleaning essentials</li><li>Breakfast favourites</li></ul><div><span>from <strong>R {p.price.toLocaleString()}</strong></span><button onClick={() => { if (products[0]) add(products[0].id); if (products[1]) add(products[1].id); setCartOpen(true); }}><Icon name="arrow" /></button></div></div>
+            {packages.map((p, i) => <article className="package-card" key={p.id}>
+              <div className="package-image"><Image src={packageArt[Math.min(i, 2)]} alt="" fill unoptimized sizes="245px" />{p.popular && <span>Most popular</span>}</div>
+              <div className="package-info"><h3>{p.name}</h3><p>{p.tagline}</p>
+                <ul>{p.items.slice(0, 3).map((it) => <li key={it.productId}>{it.quantity > 1 ? `${it.quantity} × ` : ""}{it.name}</li>)}{p.items.length > 3 && <li>+ {p.items.length - 3} more items</li>}</ul>
+                <div><span>{p.original > p.price && <del>R {fmt(p.original)}</del>} <strong>R {fmt(p.price)}</strong></span><button onClick={() => addPackage(p)} aria-label={`Add ${p.name} package to basket`}><Icon name="arrow" /></button></div></div>
             </article>)}
           </div>
-        </section>
+        </section>}
 
         <section className="section how-section" id="how">
           <div className="center-heading"><span className="eyebrow">SIMPLE & RELIABLE</span><h2>From South Africa to your doorstep</h2><p>We make cross-border shopping feel easy.</p></div>
@@ -330,7 +348,7 @@ export default function Storefront({
         </section>
 
         <section className="family-section">
-          <div className="family-image"><Image src="https://images.unsplash.com/photo-1609220136736-443140cffec6?auto=format&fit=crop&w=1200&q=90" alt="Happy family together" fill unoptimized sizes="(max-width: 720px) 100vw, 50vw" /><span><Icon name="heart" /> Made for families, near and far</span></div>
+          <div className="family-image"><Image src="/assets/family.svg" alt="A family home in Zimbabwe receiving a delivery" fill unoptimized sizes="(max-width: 720px) 100vw, 50vw" /><span><Icon name="heart" /> Made for families, near and far</span></div>
           <div className="family-copy">
             <span className="eyebrow">SEND LOVE HOME</span>
             <h2>Shop for your loved ones in Zimbabwe.</h2>
@@ -347,21 +365,23 @@ export default function Storefront({
         <section className="section destinations">
           <div className="section-heading"><div><span className="eyebrow">GROWING EVERY WEEK</span><h2>Delivering across Zimbabwe</h2><p>Reliable delivery to major cities, towns and collection points.</p></div></div>
           <div className="city-grid">
-            {["Harare", "Bulawayo", "Gweru", "Mutare", "Masvingo", "Kwekwe", "Chitungwiza"].map((city, i) => <div className={i === 0 ? "city featured" : "city"} key={city}><Icon name="location" /><span><strong>{city}</strong><small>{i < 4 ? "Doorstep & collection" : "Collection points"}</small></span><Icon name="chevron" /></div>)}
+            {cities.map((c, i) => <div className={i === 0 ? "city featured" : "city"} key={c.name}><Icon name="location" /><span><strong>{c.name}</strong><small>{c.doorstep ? "Doorstep & collection" : "Collection points"} · from R {c.fee}</small></span><Icon name="chevron" /></div>)}
             <div className="city-more"><strong>More locations coming soon</strong><small>Expanding our delivery network across Zimbabwe.</small></div>
           </div>
         </section>
 
         <section className="testimonial-section">
-          <div className="center-heading"><span className="eyebrow light">SAMPLE CUSTOMER STORIES</span><h2>Why families choose SA2ZIM</h2></div>
-          <div className="testimonials">
-            {[
-              ["“The process was so simple. I ordered groceries for my mum in Harare and could follow the whole journey.”", "Tariro M.", "Johannesburg → Harare"],
-              ["“Clear prices, friendly WhatsApp updates, and everything arrived properly packed. Exactly what we needed.”", "Rudo N.", "Bulawayo"],
-              ["“The family package saves me so much time every month. It’s now my easiest way to send support home.”", "Simba K.", "London → Gweru"],
-            ].map((t) => <article key={t[1]}><div className="stars">★★★★★</div><blockquote>{t[0]}</blockquote><div><span>{t[1][0]}</span><p><strong>{t[1]}</strong><small>{t[2]}</small></p></div></article>)}
-          </div>
-          <p className="sample-note">Sample testimonials shown for design demonstration.</p>
+          {reviews.length >= 3 ? <>
+            <div className="center-heading"><span className="eyebrow light">CUSTOMER REVIEWS</span><h2>What our customers say</h2></div>
+            <div className="testimonials">
+              {reviews.slice(0, 3).map((r) => <article key={r.id}><div className="stars" aria-label={`${r.rating} out of 5 stars`}>{"★".repeat(r.rating)}</div><blockquote>“{r.body.length > 180 ? `${r.body.slice(0, 177)}…` : r.body}”</blockquote><div><span>{r.author[0]}</span><p><strong>{r.author}</strong><small>on <a href={`/product/${r.slug}`}>{r.product}</a></small></p></div></article>)}
+            </div>
+          </> : <>
+            <div className="center-heading"><span className="eyebrow light">OUR PROMISE</span><h2>Shop with confidence</h2></div>
+            <div className="testimonials">
+              {[["Clear, upfront pricing", "Products, service fee and delivery are shown before you pay — no surprises at the door."], ["Track every step", "Follow your order from packing in South Africa to delivery in Zimbabwe."], ["Secure payment", "Pay by card or mobile money through Paystack. We only confirm an order once your payment is verified."]].map((t) => <article key={t[0]}><div className="stars"><Icon name="shield" size={22} /></div><strong className="promise-title">{t[0]}</strong><p className="promise-text">{t[1]}</p></article>)}
+            </div>
+          </>}
         </section>
       </main>
     </>}
@@ -372,22 +392,15 @@ export default function Storefront({
     {view === "checkout" && <CheckoutView subtotal={subtotal} products={products} cart={cart} customer={customer} onBack={() => setCartOpen(true)} onConfirm={(orderNumber, note) => { setConfirmedOrder(orderNumber); setPaymentNote(note || ""); setCart({}); navigate("confirmed"); }} />}
     {view === "confirmed" && <ConfirmationView note={paymentNote} orderNumber={confirmedOrder} onTrack={() => navigate("track")} onHome={() => navigate("home")} />}
 
-    <footer>
-      <div className="footer-top"><div><Logo /><p>Your South African shopping experience, delivered to your doorstep in Zimbabwe.</p><button className="whatsapp"><Icon name="phone" /> Chat with us on WhatsApp</button></div>
-        <div><strong>Shop</strong><button onClick={() => navigate("shop")}>All products</button><a href="#categories">Categories</a><a href="#packages">Grocery packages</a><button onClick={() => navigate("wholesale")}>Wholesale</button></div>
-        <div><strong>Help & support</strong><a href="#how">How it works</a><button onClick={() => navigate("track")}>Track your order</button><a href="#">Delivery information</a><a href="#">Returns & refunds</a><a href="#">FAQs</a></div>
-        <div><strong>Stay in the loop</strong><p>Get offers and delivery updates in your inbox.</p><label><input placeholder="Your email address" /><button><Icon name="arrow" /></button></label><small>Secure payments in ZAR • Visa • Mastercard • EFT</small></div>
-      </div>
-      <div className="footer-bottom"><span>© 2026 SA2ZIM. All rights reserved.</span><span><a href="#">Privacy policy</a><a href="#">Terms & conditions</a></span></div>
-    </footer>
 
-    <div className={`support-popover ${supportOpen ? "open" : ""}`}>
+
+    {whatsappHref && <><div className={`support-popover ${supportOpen ? "open" : ""}`}>
       <button onClick={() => setSupportOpen(false)}><Icon name="x" size={16} /></button>
       <span>SA2ZIM SUPPORT</span><strong>How can we help?</strong>
       <p>Chat with our friendly team about products, orders or delivery.</p>
-      <a href="https://wa.me/" target="_blank" rel="noreferrer"><Icon name="phone" size={17} /> Start WhatsApp chat</a>
+      <a href={whatsappHref} target="_blank" rel="noreferrer"><Icon name="phone" size={17} /> Start WhatsApp chat</a>
     </div>
-    <button className={`float-whatsapp ${supportOpen ? "active" : ""}`} onClick={() => setSupportOpen(!supportOpen)} aria-label="WhatsApp support"><Icon name={supportOpen ? "x" : "phone"} /></button>
+    <button className={`float-whatsapp ${supportOpen ? "active" : ""}`} onClick={() => setSupportOpen(!supportOpen)} aria-label="WhatsApp support"><Icon name={supportOpen ? "x" : "phone"} /></button></>}
     {toast && <div className="success-toast" role="status"><span><Icon name="check" size={15} /></span>{toast}<button onClick={() => setCartOpen(true)}>View basket</button></div>}
     <div className="mobile-bottom">
       <button onClick={() => navigate("home")}><Icon name="bag" /><span>Home</span></button>
@@ -403,7 +416,7 @@ export default function Storefront({
           <div className="cart-list">{cartItems.map((p) => <div className="cart-item" key={p.id}>
             <Image src={p.image} alt={p.name} width={74} height={74} /><div><strong>{p.name}</strong><small>In stock</small><div className="qty"><button onClick={() => update(p.id, -1)}><Icon name="minus" size={15} /></button><span>{cart[p.id]}</span><button onClick={() => update(p.id, 1)}><Icon name="plus" size={15} /></button></div></div><b>R {(p.price * cart[p.id]).toFixed(2)}</b>
           </div>)}</div>
-          <div className="cart-summary"><p><span>Products subtotal</span><strong>R {subtotal.toFixed(2)}</strong></p><p><span>Service fee</span><strong>Calculated at checkout</strong></p><p><span>Delivery</span><strong>Calculated by destination</strong></p><div><span>Estimated subtotal</span><strong>R {subtotal.toFixed(2)}</strong></div><button className="btn btn-green" onClick={() => { setCartOpen(false); navigate("checkout"); }}>Proceed to checkout <Icon name="arrow" /></button><small><Icon name="shield" size={15} /> Secure checkout. No hidden charges.</small></div>
+          <div className="cart-summary"><p><span>Products subtotal</span><strong>R {fmt(subtotal)}</strong></p><p><span>Service fee</span><strong>Calculated at checkout</strong></p><p><span>Delivery</span><strong>Calculated by destination</strong></p><div><span>Estimated subtotal</span><strong>R {fmt(subtotal)}</strong></div><button className="btn btn-green" onClick={() => { setCartOpen(false); navigate("checkout"); }}>Proceed to checkout <Icon name="arrow" /></button><small><Icon name="shield" size={15} /> Secure checkout. No hidden charges.</small></div>
         </> : <div className="empty-cart"><span><Icon name="cart" size={38} /></span><h3>Your basket is empty</h3><p>Add a few South African favourites and they’ll appear here.</p><button className="btn btn-green" onClick={() => { setCartOpen(false); navigate("shop"); }}>Start shopping</button></div>}
       </aside>
     </div>}
@@ -423,7 +436,7 @@ function ProductCard({ product: p, onAdd, liked, onLike }: { product: StoreProdu
   };
   return <article className="product-card" data-product-id={p.id}>
     <div className="product-image"><a href={`/product/${p.slug}`} aria-label={`View ${p.name}`}><Image src={p.image} alt={p.name} fill sizes="(max-width: 720px) 50vw, 25vw" /></a>{p.tag && <span>{p.tag}</span>}<button className={liked ? "liked" : ""} onClick={onLike}><Icon name="heart" size={19} /></button></div>
-    <div className="product-info"><small>{p.category}</small><h3><a href={`/product/${p.slug}`}>{p.name}</a></h3>{!!p.ratingCount && <small className="rating-line">★ {p.rating?.toFixed(1)} ({p.ratingCount})</small>}<span className={`stock ${p.available ? "" : "review"}`}><i /> {p.availabilityLabel}</span><div className="product-buy"><p><strong>R {p.price.toFixed(2)}</strong>{p.old && <del>R {p.old}</del>}</p><button className={addState} disabled={!p.available || addState !== "idle"} onClick={handleAdd} aria-label={p.available ? `Add ${p.name} to basket` : `${p.name} requires eligibility review`}>{addState === "loading" ? <i className="button-spinner" /> : addState === "added" ? <Icon name="check" /> : <Icon name="plus" />}</button></div></div>
+    <div className="product-info"><small>{p.category}</small><h3><a href={`/product/${p.slug}`}>{p.name}</a></h3>{!!p.ratingCount && <small className="rating-line">★ {p.rating?.toFixed(1)} ({p.ratingCount})</small>}<span className={`stock ${p.available ? "" : "review"}`}><i /> {p.availabilityLabel}</span><div className="product-buy"><p><strong>R {fmt(p.price)}</strong>{p.old && <del>R {p.old}</del>}</p><button className={addState} disabled={!p.available || addState !== "idle"} onClick={handleAdd} aria-label={p.available ? `Add ${p.name} to basket` : `${p.name} requires eligibility review`}>{addState === "loading" ? <i className="button-spinner" /> : addState === "added" ? <Icon name="check" /> : <Icon name="plus" />}</button></div></div>
   </article>;
 }
 
@@ -484,7 +497,7 @@ function CheckoutView({ subtotal, products, cart, customer, onBack, onConfirm }:
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   return <main className="page checkout-page page-enter"><div className="checkout-title"><span className="eyebrow">SECURE CHECKOUT</span><h1>Where should we deliver?</h1><p>All costs are recalculated securely before your order is created.</p><div className="checkout-progress"><i className="active" /><i /><i /><span>Details</span><span>Delivery</span><span>Payment</span></div></div><form onSubmit={async (e) => { e.preventDefault(); setSubmitting(true); setError(""); const result = await createOrderRequest(new FormData(e.currentTarget), products.filter((p) => cart[p.id]).map((p) => ({ productId: p.id, quantity: cart[p.id] }))); setSubmitting(false); if (result.success) { if (result.redirectURL) { window.location.href = result.redirectURL; return; } onConfirm(result.orderNumber, result.paymentNote); } else setError(result.error); }} className="checkout-grid"><div className="checkout-form"><section><span>1</span><h2>Your details</h2><div className="form-grid"><label>Full name<input name="fullName" required defaultValue={customer?.fullName} placeholder="e.g. Tendai Moyo" /></label><label>Phone / WhatsApp<input name="phone" required defaultValue={customer?.phone} placeholder="+263 7..." /></label><label className="wide">Email address<input name="email" required type="email" defaultValue={customer?.email} placeholder="you@example.com" /></label></div></section><section><span>2</span><h2>Delivery information</h2><div className="form-grid"><label>Province<select name="province" required><option>Harare</option><option>Bulawayo</option><option>Midlands</option><option>Manicaland</option></select></label><label>City or town<select name="city" required><option>Harare</option><option>Bulawayo</option><option>Gweru</option><option>Mutare</option><option>Masvingo</option><option>Kwekwe</option><option>Chitungwiza</option></select></label><label className="wide">Residential address<input name="address" required placeholder="Street, suburb and nearby landmark" /></label><label className="wide">Discount code (optional)<input name="discountCode" placeholder="e.g. WELCOME10" autoCapitalize="characters" /></label><label className="wide">Delivery method<select name="deliveryMethod" required><option value="home-delivery">Home delivery</option><option value="collection-point">Collection point</option></select></label></div></section><section><span>3</span><h2>Payment</h2><div className="payment-unavailable"><Icon name="shield" /><span><strong>Secure payment with Paystack</strong><small>After you place the order you’ll be taken to Paystack to pay by card or mobile money. We only mark an order paid once Paystack confirms it.</small></span></div></section>{error && <p className="checkout-error" role="alert">{error}</p>}</div>
-    <aside className="checkout-summary"><h3>Order estimate</h3><p><span>Products subtotal</span><strong>R {subtotal.toFixed(2)}</strong></p><p><span>Service fee (8%)</span><strong>R {service.toFixed(2)}</strong></p><p><span>Delivery</span><strong>Calculated from configured location</strong></p><div><span>Current estimate</span><strong>R {(subtotal + service).toFixed(2)}+</strong></div><small>The server validates current product prices, stock and configured delivery fees before creating your order.</small><button className={`btn btn-green ${submitting ? "is-loading" : ""}`} disabled={submitting} type="submit">{submitting ? <><i className="button-spinner" /> Validating order...</> : <>Place order & pay <Icon name="arrow" /></>}</button><button type="button" className="back-button" onClick={onBack}>Back to basket</button></aside></form></main>;
+    <aside className="checkout-summary"><h3>Order estimate</h3><p><span>Products subtotal</span><strong>R {fmt(subtotal)}</strong></p><p><span>Service fee (8%)</span><strong>R {fmt(service)}</strong></p><p><span>Delivery</span><strong>Calculated from configured location</strong></p><div><span>Current estimate</span><strong>R {(subtotal + service).toFixed(2)}+</strong></div><small>The server validates current product prices, stock and configured delivery fees before creating your order.</small><button className={`btn btn-green ${submitting ? "is-loading" : ""}`} disabled={submitting} type="submit">{submitting ? <><i className="button-spinner" /> Validating order...</> : <>Place order & pay <Icon name="arrow" /></>}</button><button type="button" className="back-button" onClick={onBack}>Back to basket</button></aside></form></main>;
 }
 
 function ConfirmationView({ orderNumber, note, onTrack, onHome }: { orderNumber: string; note?: string; onTrack: () => void; onHome: () => void }) {

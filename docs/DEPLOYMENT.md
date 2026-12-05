@@ -23,6 +23,7 @@ Optional variables:
 | `PAYSTACK_SECRET_KEY` | Turns on online payment (cards + mobile money). Without it, orders stay *awaiting payment*. |
 | `PAYSTACK_CURRENCY` | Currency charged on Paystack (default `ZAR`; must be enabled on your Paystack account). |
 | `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME` | Turns on order emails, password reset and email verification. Without a key, emails print to the log and new accounts are auto-verified. |
+| `CONTACT_EMAIL`, `CONTACT_PHONE`, `WHATSAPP_NUMBER` (digits, e.g. `27821234567`), `CONTACT_HOURS`, `SOCIAL_FACEBOOK` / `SOCIAL_INSTAGRAM` / `SOCIAL_TIKTOK` / `SOCIAL_X` | Contact details for the footer, contact page and WhatsApp chat buttons. Anything left unset is simply hidden. |
 | `ALLOWED_ORIGINS` | Extra comma-separated origins (e.g. your custom domain) allowed to sign in. |
 
 `pnpm start:prod` runs `payload migrate` (applies `src/migrations`), then `pnpm seed`, then starts Next.js.
@@ -35,6 +36,12 @@ Optional variables:
 3. Place a test order with a test key before switching to live keys.
 
 Orders are only marked paid after the server verifies the transaction and amount with Paystack.
+
+## Content you manage in /admin
+
+- **Grocery packages** (Catalogue → Grocery packages): choose products and quantities and an optional saving; the price is always calculated from live product prices.
+- **Newsletter subscribers** (Marketing): emails collected by the footer form.
+- Policy pages (`/privacy`, `/terms`, `/returns`, `/delivery`, `/faq`) are written in code under `src/app/(frontend)/` — have them reviewed against your actual policies before launch.
 
 ## Staff dashboard
 

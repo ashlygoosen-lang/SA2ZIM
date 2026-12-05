@@ -10,6 +10,7 @@ import { Folders } from './collections/Folders'
 import { Tags } from './collections/Tags'
 import { Users } from './collections/Users'
 import { Reviews } from './collections/Reviews'
+import { Bundles, Subscribers } from './collections/Marketing'
 import { emailEnabled, resendAdapter } from './lib/email/resend'
 import { Categories, Products } from './collections/Catalog'
 import { Addresses, Baskets, DeliveryLocations, Orders, Payments } from './collections/Commerce'
@@ -78,6 +79,8 @@ export default buildConfig({
     Categories,
     Products,
     Reviews,
+    Bundles,
+    Subscribers,
     Addresses,
     Baskets,
     Orders,

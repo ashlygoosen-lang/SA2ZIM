@@ -46,8 +46,38 @@ const cities: Array<[string, string, number, number]> = [
   ['Gweru', 'Midlands', 160, 4], ['Kwekwe', 'Midlands', 165, 4], ['Mutare', 'Manicaland', 175, 5], ['Masvingo', 'Masvingo', 180, 5],
 ]
 
+// [name, tagline, discount %, popular, items as [sku index, quantity]]
+const bundles: Array<[string, string, number, boolean, Array<[number, number]>]> = [
+  ['Small Family', 'Essentials for 2–3 people', 3, false, [[1, 1], [2, 1], [3, 1], [4, 2], [6, 1], [17, 1]]],
+  ['Medium Family', 'Our most popular package', 5, true, [[1, 2], [2, 2], [3, 2], [4, 4], [5, 1], [6, 1], [7, 1], [15, 1], [16, 1], [17, 1]]],
+  ['Large Family', 'Maximum value for 6+ people', 7, false, [[1, 4], [2, 4], [3, 3], [4, 6], [5, 2], [6, 2], [7, 1], [15, 2], [16, 1], [17, 2], [14, 1], [9, 1]]],
+]
+
+async function seedBundles(payload: Awaited<ReturnType<typeof getPayload>>) {
+  const marker = 'seed:bundles:v1'
+  if (await payload.kv.get(marker)) return
+  const count = await payload.count({ overrideAccess: true, collection: 'bundles' })
+  if (count.totalDocs === 0) {
+    let order = 0
+    for (const [name, tagline, discountPercent, popular, lines] of bundles) {
+      const items: Array<{ product: string | number; quantity: number }> = []
+      for (const [n, quantity] of lines) {
+        const found = await payload.find({ overrideAccess: true, collection: 'products', where: { sku: { equals: `SA2-${String(n).padStart(4, '0')}` } }, limit: 1, depth: 0 })
+        if (found.docs[0]) items.push({ product: found.docs[0].id, quantity })
+      }
+      if (items.length) await payload.create({ overrideAccess: true, collection: 'bundles', data: { name, tagline, discountPercent, popular, sortOrder: order++, active: true, items } as never })
+    }
+  }
+  await payload.kv.set(marker, true)
+}
+
 async function main() {
   const payload = await getPayload({ config })
+  await seedProductsAndLocations(payload)
+  await seedBundles(payload)
+}
+
+async function seedProductsAndLocations(payload: Awaited<ReturnType<typeof getPayload>>) {
   const existing = await payload.count({ overrideAccess: true, collection: 'products' })
   if (existing.totalDocs > 0 && process.env.FORCE_SEED !== 'true') {
     payload.logger.info(`Seed skipped: ${existing.totalDocs} products already exist.`)
@@ -85,7 +115,7 @@ async function main() {
   if (!promo.docs[0]) {
     await payload.create({ overrideAccess: true, collection: 'promotions', data: { name: 'Welcome 10% off', code: 'WELCOME10', type: 'percentage', value: 10, minimumOrderValue: 300, startsAt: new Date().toISOString(), endsAt: new Date(Date.now() + 365 * 86400000).toISOString(), active: true } })
   }
-  payload.logger.info('Seed complete.')
+  payload.logger.info('Sample catalogue seeded.')
 }
 
 // Top-level await: `payload run` only waits for the module to finish evaluating.

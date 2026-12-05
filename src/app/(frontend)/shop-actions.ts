@@ -50,3 +50,20 @@ export async function submitReview(formData: FormData): Promise<ReviewResult> {
   })
   return { ok: true }
 }
+
+export type SubscribeResult = { ok: boolean; message: string }
+
+export async function subscribe(formData: FormData): Promise<SubscribeResult> {
+  // Honeypot: real visitors never fill this hidden field.
+  if (String(formData.get('company') ?? '')) return { ok: true, message: 'Thanks for subscribing!' }
+  const email = String(formData.get('email') ?? '').trim().toLowerCase().slice(0, 200)
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { ok: false, message: 'Please enter a valid email address.' }
+  const payload = await getPayload({ config })
+  try {
+    const existing = await payload.find({ collection: 'subscribers', overrideAccess: true, limit: 1, depth: 0, where: { email: { equals: email } } })
+    if (!existing.docs.length) await payload.create({ collection: 'subscribers', overrideAccess: true, data: { email, source: 'footer' } })
+  } catch {
+    return { ok: false, message: 'Something went wrong. Please try again.' }
+  }
+  return { ok: true, message: 'You’re on the list — thank you!' }
+}
